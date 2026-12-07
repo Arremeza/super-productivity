@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-android-personal-${{ github.ref }}
@@ -64,3 +64,22 @@ jobs:
           name: super-productivity-android-debug
           path: android/app/build/outputs/apk/**/*.apk
           retention-days: 30
+
+      - name: Publish APKs as a prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: personal-build-${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(android/app/build/outputs/apk/*/debug/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "::error::no debug APK found"
+            exit 1
+          fi
+          gh release create "${TAG}" "${apks[@]}" \
+            --repo "${REPO}" --target "${SHA}" --prerelease \
+            --title "Personal build ${{ github.run_number }}" \
+            --notes "Debug-signed APK built from ${SHA}. Not for Google Play."
